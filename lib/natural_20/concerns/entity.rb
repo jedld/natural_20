@@ -137,7 +137,7 @@ module Natural20
     #   Objects always ignore this.
     # @param damage_type [String] used for regeneration suppression and
     #   undead fortitude.
-    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false, damage_type: nil)
+    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false, damage_type: nil, hit_state: nil)
       before_state = new_state(self)
       before_state.states[:hp] = @hp
       already_down = unconscious? || dead?
@@ -148,7 +148,13 @@ module Natural20
         Natural20::MonsterTraits.note_damage_for_regeneration(self, damage_type) if respond_to?(:properties)
       end
 
-      if unconscious?
+      # One attack's damage (e.g. a weapon hit plus its additional_damage
+      # rider) is a single instance through the shared hit_state: one
+      # death-save failure, one pooled massive-damage overflow.
+      death_fail_counted = !hit_state.nil? && hit_state[:death_fail_counted]
+      hit_state[:death_fail_counted] = true if hit_state && dmg.positive?
+
+      if unconscious? && !death_fail_counted
         before_state.states[:statuses] = @statuses.clone
         before_state.states[:death_fails] = @death_fails
         before_state.states[:death_saves] = @death_saves
@@ -171,11 +177,17 @@ module Natural20
                                                  fails: @death_fails, complete: complete })
       end
 
+      overflow = [0, -@hp].max
+      if hit_state && overflow.positive?
+        overflow += hit_state[:overflow].to_i
+        hit_state[:overflow] = overflow
+      end
+
       if @hp <= 0 && dmg.positive? && !already_down && !object? &&
          Natural20::MonsterTraits.try_undead_fortitude(self, dmg, damage_type: damage_type,
                                                               critical: critical, battle: battle)
         @hp = 1
-      elsif @hp.negative? && @hp.abs >= @properties[:max_hp]
+      elsif @hp.negative? && overflow >= @properties[:max_hp]
         if knock_out
           before_state.children << apply_knock_unconscious!
         else

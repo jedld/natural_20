@@ -119,6 +119,8 @@ class AttackAction < Natural20::Action
       when :damage
         damage_event(item, battle)
         consume_resource(battle, item)
+      when :additional_damage
+        damage_event(item, battle)
       when :miss
         consume_resource(battle, item)
         Natural20::EventManager.received_event({ attack_roll: item[:attack_roll],
@@ -240,14 +242,20 @@ class AttackAction < Natural20::Action
     target_ac, _cover_ac = effective_ac(battle, target)
     after_attack_roll_hook(battle, target, source, attack_roll, target_ac)
 
+    # 5e: a melee attack against an unconscious creature is an automatic
+    # critical hit (the creature is helpless at melee range).
+    auto_crit = target.unconscious? && weapon[:type] != 'ranged_attack' && !thrown &&
+                (battle.nil? || battle.map.distance(@source, target) * battle.map.feet_per_grid <= 5)
+    crit = attack_roll.nat_20? || auto_crit
+
     if @source.class_feature?('sneak_attack') && (weapon[:properties]&.include?('finesse') || weapon[:type] == 'ranged_attack') && (with_advantage? || (battle && battle.enemy_in_melee_range?(
       target, [@source]
     )))
-      sneak_attack_roll = Natural20::DieRoll.roll(@source.sneak_attack_level, crit: attack_roll.nat_20?,
+      sneak_attack_roll = Natural20::DieRoll.roll(@source.sneak_attack_level, crit: crit,
                                                                               description: t('dice_roll.sneak_attack'), entity: @source, battle: battle)
     end
 
-    damage = Natural20::DieRoll.roll(damage_roll, crit: attack_roll.nat_20?, description: t('dice_roll.damage'),
+    damage = Natural20::DieRoll.roll(damage_roll, crit: crit, description: t('dice_roll.damage'),
                                                   entity: @source, battle: battle)
 
     if @source.class_feature?('great_weapon_fighting') && (weapon[:properties]&.include?('two_handed') || (weapon[:properties]&.include?('versatile') && entity.used_hand_slots <= 1.0))
@@ -278,6 +286,7 @@ class AttackAction < Natural20::Action
           end
 
     if hit
+      hit_state = {}
       @result << {
         source: @source,
         target: target,
@@ -294,14 +303,39 @@ class AttackAction < Natural20::Action
         cover_ac: cover_ac_adjustments,
         adv_info: adv_info,
         hit?: hit,
+        critical: crit,
         damage_type: weapon[:damage_type],
         damage: damage,
         ammo: ammo_type,
         as_reaction: !!as_reaction,
         second_hand: second_hand,
         npc_action: npc_action,
-        knock_unconscious: !!knock_unconscious && can_knock_unconscious?
+        knock_unconscious: !!knock_unconscious && can_knock_unconscious?,
+        _hit_state: hit_state
       }
+      # NPC attack riders (additional_damage): same hit instance, separate
+      # damage type (resistances/vulnerabilities apply per rider).
+      unless weapon[:additional_damage].blank?
+        weapon[:additional_damage].each do |rider|
+          @result << {
+            source: @source,
+            target: target,
+            type: :additional_damage,
+            thrown: thrown,
+            weapon: using,
+            battle: battle,
+            attack_name: attack_name,
+            attack_roll: attack_roll,
+            critical: crit,
+            damage_type: rider[:damage_type],
+            damage: Natural20::DieRoll.roll(rider[:damage_die], crit: crit,
+                                            description: t('dice_roll.damage'), entity: @source, battle: battle),
+            as_reaction: !!as_reaction,
+            npc_action: npc_action,
+            _hit_state: hit_state
+          }
+        end
+      end
       unless weapon[:on_hit].blank?
         weapon[:on_hit].each do |effect|
           next if effect[:if] && !@source.eval_if(effect[:if], weapon: weapon, target: target)

@@ -443,13 +443,19 @@ module Natural20
     end
 
     def end_turn
+      @end_of_turn_fired_for = current_turn
       trigger_event!(:end_of_round, self, target: current_turn)
     end
-  
+   
     def next_turn(max_rounds = nil)
       return :tpk if tpk?
 
-      trigger_event!(:end_of_round, self, target: current_turn)
+      # Engine loops that skip end_turn() still get the event here; a turn
+      # that already had end_turn() must not fire it twice.
+      unless @end_of_turn_fired_for == current_turn
+        trigger_event!(:end_of_round, self, target: current_turn)
+      end
+      @end_of_turn_fired_for = nil
 
       if @started && battle_ends?
         Natural20::EventManager.received_event(source: self, event: :end_of_combat)
@@ -476,15 +482,37 @@ module Natural20
       return true if !max_rounds.nil? && @round > max_rounds
     end
 
+    # Advances the turn cursor past dead combatants; dead creatures have no
+    # turn at all (no start-of-turn, no death saves, no end-of-turn).
+    # @return [Natural20::Entity, nil] the next living current_turn
+    def skip_dead_turns(max_rounds = nil)
+      guard = @combat_order.length
+      while @combat_order.any? && current_turn&.dead? && guard.positive?
+        guard -= 1
+        @current_turn_index += 1
+        if @current_turn_index >= @combat_order.length
+          @current_turn_index = 0
+          @round += 1
+          break if !max_rounds.nil? && @round > max_rounds
+        end
+      end
+      current_turn
+    end
+
     def while_active(max_rounds = nil, &block)
       loop do
+        skip_dead_turns(max_rounds)
+        return true if !max_rounds.nil? && @round > max_rounds
+
         start_turn
 
+        # A start-of-turn hook or death save may have killed the creature;
+        # then there is no action phase and no end-of-turn triggers.
         if current_turn.conscious?
           current_turn.reset_turn!(self)
-          next if block.call(current_turn)
+          next if !current_turn.dead? && block.call(current_turn)
         end
-        current_turn.send(:resolve_trigger, :end_of_turn)
+        current_turn.send(:resolve_trigger, :end_of_turn) unless current_turn.dead?
 
         result =  next_turn(max_rounds)
         return :tpk if result == :tpk
