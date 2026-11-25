@@ -441,6 +441,14 @@ module Natural20
       # A readied action lapses at the start of the readier's own turn.
       clear_ready_action(current_turn)
       Natural20::MonsterTraits.apply_regeneration(current_turn, self) if current_turn.respond_to?(:properties)
+
+      # Grapples that no longer hold (incapacitated grappler, dead or
+      # out-of-reach target) end at the start of the turn.
+      Natural20::Grappling.prune_invalid_grapples(current_turn, self)
+      current_turn.grapples.dup.each do |grappler|
+        Natural20::Grappling.prune_invalid_grapples(grappler, self)
+      end
+
       current_turn.death_saving_throw!(self) if current_turn.unconscious? && !current_turn.stable?
     end
 

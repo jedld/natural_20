@@ -160,13 +160,6 @@ class MoveAction < Natural20::Action
                                                  roll: item[:roll])
           txn(item[:source], :prone!)
         end
-      when :drop_grapple
-        txn(item[:target],:escape_grapple_from!, [@source])
-        Natural20::EventManager.received_event(event: :drop_grapple,
-                                               target: item[:target], source: @source,
-                                               source_roll: item[:source_roll],
-                                               target_roll: item[:target_roll])
-
       when :move
         txn(item[:map], :move_to!, [item[:source], *item[:position], battle])
 

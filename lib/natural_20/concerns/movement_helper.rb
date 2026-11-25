@@ -123,7 +123,7 @@ module Natural20::MovementHelper
                            end
         movement_budget -= 1 if requires_squeeze?(entity, *m, map, battle)
         movement_budget -= 1 if entity.prone?
-        movement_budget -= 1 if entity.grappling?
+        movement_budget -= 1 if Natural20::Grappling.drag_penalty(entity)
       end
 
       if movement_budget.negative?

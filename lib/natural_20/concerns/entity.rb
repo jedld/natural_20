@@ -257,6 +257,10 @@ module Natural20
       unless dead?
         Natural20::EventManager.received_event({ source: self, event: :died })
         before_state.children << drop_grapple!
+        # Anyone grappling *us* is released: the held creature died.
+        grapples.dup.each do |grappler|
+          Natural20::Grappling.release(grappler, self, nil, 'target died')
+        end
         @statuses.add(:dead)
         @statuses.delete(:stable)
         @statuses.delete(:unconscious)
@@ -1178,7 +1182,7 @@ module Natural20
     end
 
     def incapacitated?
-      @statuses.include?(:unconscious) || @statuses.include?(:sleep) || @statuses.include?(:dead)
+      %i[incapacitated unconscious sleep dead paralyzed stunned petrified].any? { |s| @statuses.include?(s) }
     end
 
     def grappled?

@@ -109,11 +109,25 @@ module AiController
     # tests if npc has an appropriate weapon to at least one visible enemy
     def has_appropriate_weapon?; end
 
+    # Free release of a held creature that only costs us speed.
+    # @return [DropGrappleAction, nil]
+    def grapple_release_action(entity, battle)
+      candidates = Natural20::Grappling.ai_release_candidates(entity, battle)
+      return if candidates.empty?
+
+      action = DropGrappleAction.new(battle.session, entity, :drop_grapple)
+      action.target = candidates.first
+      action
+    end
+
     # Tells AI to compute moves for an entity
     # @param entity [Natural20::Entity] The entity to compute moves for
     # @param battle [Natural20::Battle] An instance of the current battle
     # @return [Array]
     def move_for(entity, battle)
+      release = grapple_release_action(entity, battle)
+      return release if release
+
       initialize_battle_data(battle, entity)
 
       known_enemy_positions = @battle_data[battle][entity][:known_enemy_positions]
