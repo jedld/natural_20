@@ -5,7 +5,7 @@ class AttackAction < Natural20::Action
   include Natural20::AttackHelper
   extend Natural20::ActionDamage
 
-  attr_accessor :target, :using, :npc_action, :as_reaction, :thrown, :second_hand
+  attr_accessor :target, :using, :npc_action, :as_reaction, :thrown, :second_hand, :knock_unconscious
   attr_reader :advantage_mod
 
   # @param entity [Natural20::Entity]
@@ -50,8 +50,21 @@ class AttackAction < Natural20::Action
   end
 
   def ranged_attack?
-    weapon = get_attack_info(@opts)
+    weapon = get_attack_info(@opts || {})
     weapon[:type] == 'ranged_attack'
+  end
+
+  # True for melee attacks eligible for the 5e knockout rule.
+  # Ranged and thrown attacks cannot knock a creature out. The flag may
+  # still be set by the UI; resolve ignores it unless this is true.
+  def can_knock_unconscious?
+    return false if @thrown
+
+    begin
+      !ranged_attack?
+    rescue StandardError
+      false
+    end
   end
 
   def unarmed?
@@ -286,7 +299,8 @@ class AttackAction < Natural20::Action
         ammo: ammo_type,
         as_reaction: !!as_reaction,
         second_hand: second_hand,
-        npc_action: npc_action
+        npc_action: npc_action,
+        knock_unconscious: !!knock_unconscious && can_knock_unconscious?
       }
       unless weapon[:on_hit].blank?
         weapon[:on_hit].each do |effect|

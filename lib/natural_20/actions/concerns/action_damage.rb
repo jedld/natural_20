@@ -28,7 +28,7 @@ module Natural20::ActionDamage
                                              vulnerable: target.vulnerable_to?(item[:damage_type]),
                                              value: dmg,
                                              total_damage: total_damage })
-    txn(item[:target], :take_damage!, [total_damage, { battle: battle, critical: item[:attack_roll]&.nat_20?}])
+    txn(item[:target], :take_damage!, [total_damage, { battle: battle, critical: item[:attack_roll]&.nat_20?, knock_unconscious: !!item[:knock_unconscious] }])
     item[:target].send(:on_take_damage, battle, item) if battle && total_damage.positive?
   end
 end

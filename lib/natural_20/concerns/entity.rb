@@ -83,9 +83,14 @@ module Natural20
     # @param dmg [Integer]
     # @param battle [Natural20::Battle]
     # @param critical [Boolean]
-    def take_damage!(dmg, battle: nil, critical: false)
+    # @param knock_unconscious [Boolean] 5e knockout rule: drop to 0 HP,
+    #   unconscious and stable instead of dying (melee attacks only).
+    #   Objects always ignore this.
+    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false)
       before_state = new_state(self)
       before_state.states[:hp] = @hp
+      already_down = unconscious? || dead?
+      knock_out = knock_unconscious && !already_down && !object?
       @hp -= dmg
 
       if unconscious?
@@ -112,11 +117,22 @@ module Natural20
       end
 
       if @hp.negative? && @hp.abs >= @properties[:max_hp]
-        before_state.children << dead!
-
+        if knock_out
+          before_state.children << apply_knock_unconscious!
+        else
+          before_state.children << dead!
+        end
         before_state.children << battle.remove(self) if battle && familiar?
       elsif @hp <= 0
-        before_state.children <<  (npc? ? dead! : unconscious!)
+        if already_down
+          # already on the ground; nothing else to do
+        elsif knock_out
+          before_state.children << apply_knock_unconscious!
+        elsif npc? || object?
+          before_state.children << dead!
+        else
+          before_state.children << unconscious!
+        end
         before_state.children << battle.remove(self) if battle && familiar?
       end
 
@@ -124,6 +140,18 @@ module Natural20
 
       Natural20::EventManager.received_event({ source: self, event: :damage, value: dmg })
 
+      before_state
+    end
+
+    # 5e knockout: 0 HP, unconscious, and stable instead of dying.
+    def apply_knock_unconscious!
+      before_state = new_state(self)
+      before_state.states[:hp] = @hp
+      before_state.states[:statuses] = @statuses.dup
+
+      @hp = 0
+      before_state.children << unconscious!
+      stable!
       before_state
     end
 
