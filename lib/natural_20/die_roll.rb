@@ -48,6 +48,8 @@ module Natural20
 
       number_of_die *= 2 if crit
 
+      fudged = Natural20::DieRoll.fudged(die_sides)
+
       description = t('dice_roll.description', description: description_override.presence || @description,
                                                roll_str: roll_str)
       description = lucky ? "(lucky) #{description}" : description
@@ -66,6 +68,11 @@ module Natural20
               else
                 number_of_die.times.map { (1..die_sides).to_a.sample }
               end
+      if fudged
+        rolls = rolls.map do |roll|
+          roll.is_a?(Array) ? [fudged, fudged] : fudged
+        end
+      end
       Natural20::DieRoll.new(rolls, modifier_str.blank? ? 0 : "#{modifier_op}#{modifier_str}".to_i, die_sides,
                              advantage: advantage, disadvantage: disadvantage, roller: self)
     end
@@ -127,6 +134,26 @@ module Natural20
     end
 
     attr_reader :rolls, :modifier, :die_sides, :roller
+
+    # Deterministic test rolls: fudge forces every roll of +die_type+ to
+    # return +value+ (used by the ported python test-cases).
+    class << self
+      def fudge(value, die_type = 20)
+        (@fudged ||= {})[die_type] = value
+      end
+
+      def unfudge(die_type = 20)
+        (@fudged || {}).delete(die_type)
+      end
+
+      def fudged(die_type)
+        (@fudged || {})[die_type]
+      end
+
+      def clear_fudges
+        @fudged = {}
+      end
+    end
 
     # This represents a dice roll
     # @param rolls [Array] Integer dice roll representations

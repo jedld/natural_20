@@ -1,0 +1,57 @@
+---
+kind: Vampire Lord
+description: |
+  A vampire, the most classic of the undead lords: legendary resistance,
+  regeneration halted by radiant damage and stopped outright in sunlight,
+  and a multiattack of unarmed strikes and bite.
+size: medium
+race:
+- undead
+alignment: lawful_evil
+default_ac: 16
+max_hp: 144
+hp_die: 17d8+68
+speed: 30
+passive_perception: 17
+darkvision: 120
+token:
+ - V
+color: crimson
+ability:
+  str: 18
+  dex: 18
+  con: 18
+  int: 17
+  wis: 15
+  cha: 18
+cr: 13
+xp: 10000
+proficiency_bonus: 5
+legendary_resistance: 3
+magic_resistance: true
+undead_fortitude: true
+regeneration:
+  hp: 20
+  suppressed_by: [radiant, holy_water]
+  blocked_by: [sunlight]
+damage_immunities:
+  - necrotic
+condition_immunities:
+  - exhaustion
+actions:
+- name: Unarmed Strike
+  type: melee_attack
+  range: 5
+  targets: 1
+  attack: 9
+  damage: 8
+  damage_die: 1d8+4
+  damage_type: bludgeoning
+- name: Bite
+  type: melee_attack
+  range: 5
+  targets: 1
+  attack: 9
+  damage: 11
+  damage_die: 2d6+4
+  damage_type: piercing

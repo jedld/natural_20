@@ -195,6 +195,38 @@ module Natural20
       @entities[target][:target_effect].delete_if { |_k, v| v == :help }
     end
 
+    # --- Concentration tracker -------------------------------------------
+    # Tracks the single concentration effect per creature, replacing any
+    # prior concentration when a new one starts (5e rule).
+
+    # @param entity [Natural20::Entity]
+    # @param effect [Object] the effect at stake
+    # @param save_dc [Integer] save DC that would break the concentration
+    # @return [Object] the effect
+    def start_concentration(entity, effect, save_dc: nil)
+      end_concentration(entity)
+      effect.concentration_save_dc = save_dc unless save_dc.nil?
+      effect.concentration_auto_break = true
+      entity.concentration = effect
+      @concentration_effects ||= {}
+      @concentration_effects[effect] = entity
+      effect
+    end
+
+    def end_concentration(entity)
+      effect = entity.concentration
+      return nil if effect.nil?
+
+      @concentration_effects&.delete(effect)
+      entity.concentration = nil
+      effect
+    end
+
+    # @return [Natural20::Entity, nil] who is concentrating on +effect+
+    def concentration_owner_for(effect)
+      @concentration_effects&.[](effect)
+    end
+
     def action(source, action_type, opts = {})
       action = source.available_actions(@session, self).detect { |act| act.action_type == action_type }
       opts[:battle] = self
@@ -289,6 +321,26 @@ module Natural20
         opposing?(k, entity)
       end
     end
+    alias_method :opponents_of, :opponents_of?
+
+    # Derives the default opposing-group map from the session config.
+    # @param session [Natural20::Session]
+    # @return [Hash{Symbol=>Array<Symbol>}]
+    def self.build_opposing_groups(session)
+      configured = session.try(:game_properties)&.dig(:opposing_groups)
+      return configured if configured.is_a?(Hash) && !configured.empty?
+
+      { a: [:b], b: [:a], c: [:c] }
+    end
+
+    # Raises when no opposing entity groups exist in the battle, preventing
+    # accidental "friendly-only" combats.
+    def validate_opposing_groups!
+      has_opposition = @entities.keys.any? { |e| opponents_of(e).any? }
+      raise "battle must contain at least one opposing entity group" unless has_opposition
+
+      true
+    end
 
     # Determines if two entities are opponents of each other
     # @param entity1 [Natural20::Entity]
@@ -364,6 +416,15 @@ module Natural20
       @combat_order[@current_turn_index]
     end
 
+    # Move the initiative cursor to +entity+ (mirrors the python engine API).
+    # @param entity [Natural20::Entity]
+    def set_current_turn(entity)
+      index = @combat_order.index(entity)
+      raise 'entity not in combat order' unless index
+
+      @current_turn_index = index
+    end
+
     def check_combat
       if !@started && !battle_ends?
         start
@@ -377,6 +438,7 @@ module Natural20
     def start_turn
       Natural20::EventManager.received_event(source: self, event: :start_of_round, in_battle: ongoing?)
 
+      Natural20::MonsterTraits.apply_regeneration(current_turn, self) if current_turn.respond_to?(:properties)
       current_turn.death_saving_throw!(self) if current_turn.unconscious? && !current_turn.stable?
     end
 

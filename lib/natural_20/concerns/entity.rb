@@ -9,6 +9,17 @@ module Natural20
                   :grappling
     attr_reader :casted_effects
 
+    # Scratch state per creature (per-rest trait pools, death attribution,
+    # etc). Mirrors the python engine's Entity.attributes.
+    def attributes
+      @attributes ||= {}
+    end
+
+    # @return [Hash] the creature's (YAML-loaded) properties
+    def properties
+      @properties
+    end
+
     ATTRIBUTE_TYPES = %w[strength dexterity constitution intelligence wisdom charisma].freeze
     ATTRIBUTE_TYPES_ABBV = %w[str dex con int wis cha].freeze
 
@@ -86,12 +97,18 @@ module Natural20
     # @param knock_unconscious [Boolean] 5e knockout rule: drop to 0 HP,
     #   unconscious and stable instead of dying (melee attacks only).
     #   Objects always ignore this.
-    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false)
+    # @param damage_type [String] used for regeneration suppression and
+    #   undead fortitude.
+    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false, damage_type: nil)
       before_state = new_state(self)
       before_state.states[:hp] = @hp
       already_down = unconscious? || dead?
       knock_out = knock_unconscious && !already_down && !object?
       @hp -= dmg
+
+      if damage_type && dmg.positive?
+        Natural20::MonsterTraits.note_damage_for_regeneration(self, damage_type) if respond_to?(:properties)
+      end
 
       if unconscious?
         before_state.states[:statuses] = @statuses.clone
@@ -116,7 +133,11 @@ module Natural20
                                                  fails: @death_fails, complete: complete })
       end
 
-      if @hp.negative? && @hp.abs >= @properties[:max_hp]
+      if @hp <= 0 && dmg.positive? && !already_down && !object? &&
+         Natural20::MonsterTraits.try_undead_fortitude(self, dmg, damage_type: damage_type,
+                                                              critical: critical, battle: battle)
+        @hp = 1
+      elsif @hp.negative? && @hp.abs >= @properties[:max_hp]
         if knock_out
           before_state.children << apply_knock_unconscious!
         else
@@ -137,6 +158,23 @@ module Natural20
       end
 
       @hp = 0 if @hp <= 0
+
+      # Concentration check on damage (5e): DC 10 or half the damage.
+      if @hp.positive? && dmg.positive? && concentration
+        unless class_feature?('focused_casting')
+          dc = [10, (dmg / 2.0).ceil].max
+          roll = saving_throw!(:constitution, battle: battle, dc: dc, concentration: concentration)
+          if roll.result < dc
+            Natural20::EventManager.received_event({ source: self, event: :concentration_broken,
+                                                     dc: dc, effect: concentration })
+            if battle
+              battle.end_concentration(self)
+            else
+              self.concentration = nil
+            end
+          end
+        end
+      end
 
       Natural20::EventManager.received_event({ source: self, event: :damage, value: dmg })
 
@@ -1302,6 +1340,18 @@ module Natural20
       heal!(1) if unconscious? && stable?
     end
 
+    # Long rest: full healing plus reset of all once-per-rest trait pools
+    # (legendary resistance, undead fortitude, legendary actions...).
+    def long_rest!(battle: nil, force: false)
+      @hp = max_hp
+      @death_saves = 0
+      @death_fails = 0
+      @statuses.delete(:unconscious)
+      @statuses.delete(:stable)
+      Natural20::MonsterTraits.reset_pools(self)
+      Natural20::EventManager.received_event({ source: self, event: :long_rest })
+    end
+
     def use_hit_die!(die_type, battle: nil)
       return unless @current_hit_die.key? die_type
       return unless @current_hit_die[die_type].positive?
@@ -1315,13 +1365,20 @@ module Natural20
       heal!(hit_die_roll.result)
     end
 
-    def saving_throw!(save_type, battle: nil)
+    def saving_throw!(save_type, battle: nil, dc: nil, concentration: nil)
       modifier = ability_mod(save_type)
       modifier += proficiency_bonus if proficient?("#{save_type}_save")
       op = modifier >= 0 ? '+' : ''
       disadvantage = %i[dex str].include?(save_type.to_sym) && !proficient_with_equipped_armor? ? true : false
-      DieRoll.roll("d20#{op}#{modifier}", disadvantage: disadvantage, battle: battle, entity: self,
-                                          description: t("dice_roll.#{save_type}_saving_throw"))
+      advantage = dc && @properties[:magic_resistance] ? true : false
+      roll = DieRoll.roll("d20#{op}#{modifier}", disadvantage: disadvantage, advantage: advantage,
+                                                battle: battle, entity: self,
+                                                description: t("dice_roll.#{save_type}_saving_throw"))
+      if dc
+        roll = Natural20::MonsterTraits.try_legendary_resistance(self, roll, dc, save_type,
+                                                                 battle: battle, concentration: concentration)
+      end
+      roll
     end
 
     def active_effects
