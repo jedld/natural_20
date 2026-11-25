@@ -468,6 +468,18 @@ module Natural20
       @entities.keys.find { |entity| entity.entity_uid == uid }
     end
 
+    # Moves an entity to a specified location on the board (non-transactional
+    # convenience wrapper, mirrors the python engine's Map.move_to).
+    # @param entity [Natural20::Entity]
+    # @param pos_x [Integer]
+    # @param pos_y [Integer]
+    # @param battle [Natural20::Battle]
+    def move_to(entity, pos_x, pos_y, battle = nil)
+      transaction do
+        txn(self, :move_to!, [entity, pos_x, pos_y, battle])
+      end
+    end
+
     # Moves an entity to a specified location on the board
     # @param entity [Natural20::Entity]
     # @param pos_x [Integer]

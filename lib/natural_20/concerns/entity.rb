@@ -15,6 +15,44 @@ module Natural20
       @attributes ||= {}
     end
 
+    # --- Modifier registry (ported from the python engine) ---------------
+    # Generic +kind+-keyed modifiers (inspiration, auras, bardic dice...).
+    # +value+ may be an Integer, a dice string, or a callable
+    # (entity, context) -> value|nil. A +condition+ callable
+    # (entity, context) -> Boolean gates the modifier.
+
+    def add_modifier(kind, source, value, condition: nil)
+      @modifier_registry ||= []
+      @modifier_registry << { kind: kind.to_s, source: source, value: value, condition: condition }
+    end
+
+    def remove_modifier(source)
+      @modifier_registry ||= []
+      @modifier_registry.reject! { |m| m[:source] == source }
+    end
+
+    # @return [Array<Hash>] active modifiers for +kind+, callables resolved;
+    # callables returning nil are filtered out.
+    def collect_modifiers(kind, context = {})
+      entries = @modifier_registry || []
+      entries.filter_map do |m|
+        next unless m[:kind] == kind.to_s
+        next if m[:condition] && !m[:condition].call(self, context)
+
+        value = m[:value].respond_to?(:call) ? m[:value].call(self, context) : m[:value]
+        next if value.nil?
+
+        { kind: m[:kind], source: m[:source], value: value }
+      end
+    end
+
+    # Sum of the integer modifiers registered for +kind+.
+    def modifier_bonus(kind, context = {})
+      collect_modifiers(kind, context).sum do |m|
+        m[:value].is_a?(Integer) ? m[:value] : 0
+      end
+    end
+
     # @return [Hash] the creature's (YAML-loaded) properties
     def properties
       @properties
@@ -443,6 +481,25 @@ module Natural20
       value = roll.result.to_f + @ability_scores.fetch(:dex) / 100.to_f
       Natural20::EventManager.received_event({ source: self, event: :initiative, roll: roll, value: value })
       value
+    end
+
+    # Death save tracker state for display/serialisation (mirrors the
+    # python engine's death_save_info). Only creatures that make death
+    # saves get a tracker: dying PCs (NPCs die at 0 in this engine).
+    # @return [Hash, nil]
+    def death_save_info
+      return nil unless unconscious? && !dead?
+      return nil if npc? || object?
+
+      { successes: @death_saves, failures: @death_fails, stable: stable?, target: 3 }
+    end
+
+    # @return [String, nil] tooltip like "2/3 successes, 1/3 failures"
+    def death_save_tooltip
+      info = death_save_info
+      return nil if info.nil?
+
+      "#{info[:successes]}/#{info[:target]} successes, #{info[:failures]}/#{info[:target]} failures"
     end
 
     # Perform a death saving throw
@@ -1252,6 +1309,8 @@ module Natural20
 
       modifier += proficiency_bonus if proficient_with_weapon?(weapon)
 
+      modifier += modifier_bonus('attack_roll', { weapon: weapon })
+
       modifier
     end
 
@@ -1368,6 +1427,7 @@ module Natural20
     def saving_throw!(save_type, battle: nil, dc: nil, concentration: nil)
       modifier = ability_mod(save_type)
       modifier += proficiency_bonus if proficient?("#{save_type}_save")
+      modifier += modifier_bonus('save_roll', { ability: save_type.to_s, battle: battle })
       op = modifier >= 0 ? '+' : ''
       disadvantage = %i[dex str].include?(save_type.to_sym) && !proficient_with_equipped_armor? ? true : false
       advantage = dc && @properties[:magic_resistance] ? true : false
