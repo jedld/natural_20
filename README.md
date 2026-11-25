@@ -1,16 +1,15 @@
 # Natural20
 
-> [!WARNING]
-> **This repository is no longer maintained.**
->
-> Development has moved to **[jedld/natural_20.py](https://github.com/jedld/natural_20.py)**,
-> a Python rewrite of this engine with a full virtual tabletop (VTT), LLM-powered DM/NPC
-> controllers, an MCP tool interface, and [Gymnasium](https://gymnasium.farama.org/)-compatible
-> environments for AI research. Please use natural_20.py for all new work; this Ruby
-> repository is kept for historical reference only.
-
 A Ruby toolkit to create your own text based DnD 5th Edition RPG games or to quickly
 test drive certain creature encounters if you are a DM.
+
+This Ruby engine is maintained in parity with its bigger sibling
+**[jedld/natural_20.py](https://github.com/jedld/natural_20.py)** (the Python engine with
+the full VTT/LLM stack). The core battle engine here tracks the Python engine's rules and
+test-cases (web layer excluded). See [docs/PORTING.md](docs/PORTING.md) for the current
+parity status.
+
+Requirements: **Ruby >= 3.2** (developed and CI-tested on Ruby 4.0).
 
 Features:
  - Accurate DnD 5e ruleset implementation using the Open Game License
@@ -18,6 +17,11 @@ Features:
  - Simulation of doors, traps, treasure chests and cover
  - Rudimentary AI and pathfinding
  - Text based UI
+ - 5e knockout (nonlethal melee) with Kill/Knock toggle in the TUI
+ - Death saving throws with success/failure tallies, stable/unstable states
+ - Legendary Resistance (policy-driven), Regeneration, Undead Fortitude, Magic Resistance
+ - Concentration tracking (single effect per creature, breaks on damage)
+ - Generic entity modifier registry (inspiration, auras, bardic-style dice)
  - Support for automatic and manual dice rolling
  - Easily extensible to incorporate in your own games
 
