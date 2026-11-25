@@ -47,7 +47,8 @@ RSpec.describe Natural20::Battle do
                                     advantage_mod: 0,
                                     adv_info: [[],[]],
                                     weapon: 'vicious_rapier',
-                                    npc_action: nil
+                                    npc_action: nil,
+                                    knock_unconscious: false
                                   })
       action = @battle.action(@fighter, :attack, target: @npc, using: 'vicious_rapier')
       expect(action.result).to be_a_hash_like([{
