@@ -1,5 +1,14 @@
 # Natural20
 
+> [!WARNING]
+> **This repository is no longer maintained.**
+>
+> Development has moved to **[jedld/natural_20.py](https://github.com/jedld/natural_20.py)**,
+> a Python rewrite of this engine with a full virtual tabletop (VTT), LLM-powered DM/NPC
+> controllers, an MCP tool interface, and [Gymnasium](https://gymnasium.farama.org/)-compatible
+> environments for AI research. Please use natural_20.py for all new work; this Ruby
+> repository is kept for historical reference only.
+
 A Ruby toolkit to create your own text based DnD 5th Edition RPG games or to quickly
 test drive certain creature encounters if you are a DM.
 
