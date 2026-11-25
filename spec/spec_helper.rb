@@ -1,7 +1,7 @@
 # typed: true
 require "bundler/setup"
 require "natural_20"
-require "pry-byebug"
+require "debug"rescue LoadError # rubocop:disable Lint/SuppressedException
 
 def auto_build_self(source, session, action_class, build_opts = {})
   cont = action_class.build(session, source)

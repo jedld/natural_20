@@ -1,3 +1,5 @@
+require "benchmark"
+
 RSpec.describe Natural20::MapRenderer do
   let(:session) { Natural20::Session.new }
   before do

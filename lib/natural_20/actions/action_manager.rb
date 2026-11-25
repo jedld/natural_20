@@ -7,7 +7,9 @@ module Natural20
     end
 
     def commit
-      @before_state = @entity.send(@method_name, *@params)
+      args = @params.dup
+      kwargs = args.last.is_a?(Hash) ? args.pop : {}
+      @before_state = @entity.public_send(@method_name, *args, **kwargs)
       raise "Invalid state format #{@entity.class.to_s}##{@method_name}" unless @before_state.is_a?(OpenStruct)
       self
     end

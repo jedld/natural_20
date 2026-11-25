@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.description = %q{A ruby based engine for building text based RPGs based on DnD 5th Edition rules}
   spec.homepage = "https://github.com/jedld/natural_20.git"
   spec.license = "MIT"
-  spec.required_ruby_version = Gem::Requirement.new(">= 2.5.0")
+  spec.required_ruby_version = Gem::Requirement.new(">= 3.2")
 
   spec.metadata["allowed_push_host"] = "https://rubygems.org"
 
@@ -34,12 +34,11 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "rubocop-rake"
   spec.add_dependency "tty-table"
   spec.add_dependency "tty-prompt"
-  spec.add_dependency "activesupport"
+  spec.add_dependency "activesupport", ">= 7.1"
   spec.add_dependency "random_name_generator"
   spec.add_dependency "colorize"
   spec.add_dependency "i18n"
   spec.add_dependency "bond"
-  if RUBY_ENGINE == "ruby"
-    spec.add_dependency "pry-byebug"
-  end
+  spec.add_dependency "logger"
+  spec.add_dependency "debug", ">= 1.9"
 end

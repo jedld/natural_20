@@ -120,7 +120,7 @@ class MoveAction < Natural20::Action
       type: :move,
       path: movement.movement,
       move_cost: movement_budget - movement.budget,
-      position: movement.movement.last
+      position: movement.movement.last || map.entity_or_object_pos(@source)
     }
     @result += additional_effects
 

@@ -183,11 +183,12 @@ module Natural20::MovementHelper
       jump_locations.delete(actual_moves.last)
     end
 
-    while test_placement && !map.placeable?(entity, *actual_moves.last, battle)
+    while test_placement && actual_moves.any? && !map.placeable?(entity, *actual_moves.last, battle)
       impediment = :not_placeable
       jump_locations.delete(actual_moves.last)
       actual_moves.pop
     end
+    impediment = :not_placeable if test_placement && actual_moves.empty?
 
     Movement.new(actual_moves, original_budget, acrobatics_check_locations, athletics_check_locations, jump_locations, jump_start_locations, land_locations, jump_budget,
                  movement_budget, impediment)

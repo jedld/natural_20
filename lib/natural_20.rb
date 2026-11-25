@@ -78,6 +78,11 @@ require 'natural_20/utils/static_light_builder'
 require 'active_support'
 require 'active_support/all'
 require 'yaml'
+# Ruby >= 3.5 removed these from the default gem set.
+require 'ostruct'
+require 'logger'
+require 'date'
+require 'set'
 
 module Natural20
   class Error < StandardError; end

@@ -235,7 +235,12 @@ class CommandlineUI < Natural20::Controller
         prompt.say("battle - battle object")
         prompt.say("entity - Current Player/NPC")
         prompt.say("@map - Current map")
-        binding.pry
+        begin
+          require "debug"
+          binding.break
+        rescue LoadError
+          warn "Install the 'debug' gem to use the console"
+        end
         next
       end
 
