@@ -19,7 +19,7 @@ RSpec.describe ShoveAction do
 
   specify 'knock Prone' do
     puts Natural20::MapRenderer.new(map).render
-    action = ShoveAction.build(session, @fighter).next.call(@npc).next.call
+    action = PushAction.build(session, @fighter).next.call(@npc).next.call
     action.knock_prone = true
     srand(1000)
     @battle.action!(action)
@@ -30,7 +30,7 @@ RSpec.describe ShoveAction do
   context 'push' do
     specify 'against wall' do
       puts Natural20::MapRenderer.new(map).render
-      action = ShoveAction.build(session, @fighter).next.call(@npc).next.call
+      action = PushAction.build(session, @fighter).next.call(@npc).next.call
       srand(1000)
       @battle.action!(action)
       @battle.commit(action)
@@ -42,7 +42,7 @@ RSpec.describe ShoveAction do
       map.move_to!(@fighter, 1, 1, @battle)
       map.move_to!(@npc, 1, 2, @battle)
       puts Natural20::MapRenderer.new(map).render
-      action = ShoveAction.build(session, @fighter).next.call(@npc).next.call
+      action = PushAction.build(session, @fighter).next.call(@npc).next.call
       srand(1000)
       expect(map.entity_or_object_pos(@npc)).to eq([1, 2])
       @battle.action!(action)
@@ -55,7 +55,7 @@ RSpec.describe ShoveAction do
       map.move_to!(@fighter, 3, 3, @battle)
       map.move_to!(@npc, 4, 2, @battle)
       puts Natural20::MapRenderer.new(map).render
-      action = ShoveAction.build(session, @fighter).next.call(@npc).next.call
+      action = PushAction.build(session, @fighter).next.call(@npc).next.call
       srand(1000)
       @battle.action!(action)
       @battle.commit(action)
@@ -68,7 +68,7 @@ RSpec.describe ShoveAction do
       map.move_to!(@fighter, 3, 3, @battle)
       map.move_to!(@npc, 4, 3, @battle)
       puts Natural20::MapRenderer.new(map).render
-      action = ShoveAction.build(session, @fighter).next.call(@npc).next.call
+      action = PushAction.build(session, @fighter).next.call(@npc).next.call
       srand(1000)
       @battle.action!(action)
       @battle.commit(action)

@@ -26,6 +26,21 @@ Revived in parity with the python engine (`jedld/natural_20.py`); web layer excl
 - Opposing-group validation: `Battle.opponents_of`, `Battle.build_opposing_groups`,
   `validate_opposing_groups!` (ported `test_roll_initiative_validation.py` engine cases)
 - `Battle#set_current_turn`, `BattleMap#move_to`, `DieRoll.fudge/unfudge` (python-parity helpers)
+- Combat turn rules: `Battle#skip_dead_turns`, dead combatants get no turn, start-of-turn
+  death skips the action phase, `end_of_round` fires once per turn, melee hits on unconscious
+  creatures within 5 ft auto-crit, NPC `additional_damage` riders share one hit instance
+  (one death-save failure, pooled massive-damage overflow) (ported `test_combat_turn_rules.py`,
+  `test_death_save_damage_hits.py`)
+- Ready (Hold) action: `Natural20::ReadyActionState` + normalizers, `ReadyAction`, battle
+  ready-state store / pluggable resolver / trigger dispatch, cleared at the readier's turn
+  start (ported `test_ready_action.py` engine cases)
+- Grappler-side rules: `Natural20::Grappling` (drag penalty with two-sizes-smaller exception,
+  release with reason, `prune_invalid_grapples` at turn start, AI releases worthless holds),
+  grapples end on death/incapacitation/out-of-reach (ported `test_grapple_action.py`,
+  `test_grappler_rules.py` engine subset, `test_stand_action.py`)
+- RAW shove/push: `knock_prone` defaults per action type, contested ties go to the defender,
+  a blocked push moves no one and does not knock prone, self/out-of-range/size validation
+  (ported `test_shove_action.py` 2014 cases)
 - TUI: death-save and concentration status lines, dying/stable token colors
 - GitHub Actions CI for Ruby 3.2 / 3.4 / 4.0
 

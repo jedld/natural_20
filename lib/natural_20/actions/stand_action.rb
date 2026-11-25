@@ -5,7 +5,9 @@ class StandAction < Natural20::Action
   # @param entity [Natural20::Entity]
   # @param battle [Natural20::Battle]
   def self.can?(entity, battle)
-    battle && entity.prone? && entity.speed.positive? && entity.available_movement(battle) >= required_movement(entity)
+    return entity.prone? if battle.nil?
+
+    entity.prone? && entity.speed.positive? && entity.available_movement(battle) >= required_movement(entity)
   end
 
   def build_map
@@ -29,12 +31,18 @@ class StandAction < Natural20::Action
     self
   end
 
-  def apply!(battle, item)
+  def self.apply!(battle, item)
     case (item[:type])
     when :stand
       item[:source].stand!
-      battle.consume(item[:source], :movement, (item[:source].speed / 2).floor)
+      if battle
+        battle.consume(item[:source], :movement, (item[:source].speed / 2).floor)
+      end
     end
+  end
+
+  def apply!(battle, item)
+    self.class.apply!(battle, item)
   end
 
   # required movement available to stand

@@ -378,7 +378,7 @@ module Natural20
                      elsif [pos_x, pos_y] == [x - 1, y + effective_token_size + 1]
                        [distance, -distance]
                      elsif [pos_x, pos_y] == [x + effective_token_size + 1, y + effective_token_size + 1]
-                       [-disance, -distance]
+                       [-distance, -distance]
                      else
                        raise "invalid source position #{pos_x}, #{pos_y}"
                      end

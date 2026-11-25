@@ -15,24 +15,37 @@ the file name of the python suite they mirror (`spec/<name>_spec.rb` <-> python
 | `test_modifier_stacking.py` | `spec/modifier_stacking_spec.rb` | full |
 | `test_concentration_tracker.py` | `spec/concentration_tracker_spec.rb` | tracker cases (bless migration omitted) |
 | `test_monster_traits.py` | `spec/monster_traits_spec.rb` | legendary resistance + policy, regeneration, undead fortitude, magic resistance (misty escape, vampire attack riders, JEV/autobuild cases pending) |
+| `test_combat_turn_rules.py` | `spec/combat_turn_rules_spec.rb` | skip_dead_turns, end_of_round dedup, unconscious melee auto-crit, NPC `additional_damage` riders with shared hit-state (NPC cantrip case pending) |
+| `test_death_save_damage_hits.py` | `spec/death_save_damage_hits_spec.rb` | full; `attributes[:death_info]` causes |
+| `test_ready_action.py` | `spec/ready_action_spec.rb` | engine cases (webapp LLM resolvers + serialization pending) |
+| `test_grapple_action.py` | `spec/grapple_action_spec.rb` | full |
+| `test_grappler_rules.py` | `spec/grappler_rules_spec.rb` | engine subset (2024-ruleset + JEV leaf-desc cases pending) |
+| `test_stand_action.py` | `spec/stand_action_spec.rb` | full |
+| `test_shove_action.py` | `spec/shove_action_spec.rb` | 2014 contested-check RAW (2024 saving-throw class pending) |
 
 Engine support added along the way:
 
-- `Entity#take_damage!` with `knock_unconscious:` / `damage_type:`, concentration checks on damage
+- `Entity#take_damage!` with `knock_unconscious:` / `damage_type:` / `hit_state:`, concentration checks on damage
 - `Natural20::MonsterTraits` (YAML keys: `legendary_resistance`, `legendary_resistance_policy`,
   `regeneration`, `undead_fortitude`, `magic_resistance`) — see the module docstring
 - `Battle` concentration tracker + `validate_opposing_groups!` + `build_opposing_groups` + `set_current_turn`
 - Entity modifier registry (`add_modifier` / `collect_modifiers` / `remove_modifier`)
 - `Entity#attributes`, `Entity#long_rest!`, `BattleMap#move_to`, `DieRoll.fudge`
+- `Battle#skip_dead_turns` + `while_active` dead-turn skipping; `end_of_round` fires once per turn
+- Ready (Hold): `Natural20::ReadyActionState`, `ReadyAction`, battle ready store/resolver/dispatch
+- `Natural20::Grappling` (drag penalty + size exception, `release` with reason,
+  `prune_invalid_grapples` at `start_turn`, `ai_release_candidates`, `grapple_status_text`);
+  death/unconsciousness releases grapples both directions
+- `ShoveAction`/`PushAction` RAW: `knock_prone` default per action type, tie goes to defender,
+  push only on success (blocked push does nothing), self/out-of-range/size validation
 
 ## Remaining python suites to port (next milestones)
 
 Broad areas, roughly in priority order:
 
-1. Action suites: `test_ready_action`, `test_combat_turn_rules`, `test_grapple_action`,
-   `test_shove_action`, `test_help_action`, `test_hide_action`, `test_first_aid_action`,
-   `test_pickpocket_*`, `test_stand_action` (Ruby already has several of these actions;
-   port the python cases against them and fill rule gaps they expose).
+1. Action suites (remainder): `test_help_action`, `test_hide_action`, `test_first_aid_action`,
+   `test_pickpocket_*` (port the python cases against the existing Ruby actions and fill
+   rule gaps they expose).
 2. Spell framework: `test_spell_action`, slot upcasting + per-turn casting rules,
    then spell suites (`test_thunderwave_spell`, `test_fireball_spell`, `test_sleep_spell`,
    `test_sanctuary_spell`, counterspell reaction, mirror image, ...).

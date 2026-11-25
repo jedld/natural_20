@@ -378,6 +378,9 @@ en:
   validation:
     shove:
       invalid_target_size: The target must be no more than one size larger than you
+    targeting:
+      self: You cannot target yourself
+      out_of_range: 'Target out of range: %{distance_ft} ft away, range is %{range_ft} ft'
   waive_opportunity_attack: Waive Opportunity Attack
   with_advantage: advantage
   with_disadvantage: disadvantage

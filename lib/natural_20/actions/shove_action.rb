@@ -1,14 +1,42 @@
 class ShoveAction < Natural20::Action
   include Natural20::ActionDamage
+
+  # Unarmed / natural reach. Weapon Reach does not extend shove (Sage Advice).
+  SHOVE_REACH_FT = 5
+
   attr_accessor :target, :knock_prone
+
+  def initialize(session, source, action_type, opts = {})
+    super
+    # Default matches the action button: shove = knock prone, push = 5 ft away.
+    @knock_prone = action_type.to_sym != :push
+  end
 
   def self.can?(entity, battle, _options = {})
     (battle.nil? || entity.total_actions(battle).positive?)
   end
 
-  def validate
+  def shove_reach_ft
+    props = @source.properties || {}
+    value = props[:natural_reach] || props[:shove_reach]
+    return [5, value.to_i].max unless value.nil?
+
+    SHOVE_REACH_FT
+  end
+
+  def validate(battle_map = nil, target: nil)
+    target ||= @target
     @errors << "target is a required option for :attack" if target.nil?
+    return if target.nil?
+
+    @errors << t('validation.targeting.self') if target.equal?(@source)
     @errors << t("validation.shove.invalid_target_size") if (target.size_identifier - @source.size_identifier) > 1
+    if battle_map
+      distance_ft = battle_map.distance(@source, target) * (battle_map.feet_per_grid || 5)
+      if distance_ft > shove_reach_ft
+        @errors << t('validation.targeting.out_of_range', distance_ft: distance_ft, range_ft: shove_reach_ft)
+      end
+    end
   end
 
   def to_s
@@ -37,7 +65,7 @@ class ShoveAction < Natural20::Action
   end
 
   def self.build(session, source)
-    action = ShoveAction.new(session, source, :shove)
+    action = new(session, source, self == PushAction ? :push : :shove)
     action.build_map
   end
 
@@ -53,32 +81,48 @@ class ShoveAction < Natural20::Action
 
     return if (target.size_identifier - @source.size_identifier) > 1
 
-    strength_roll = @source.athletics_check!(battle)
-    athletics_stats = (@target.athletics_proficient? ? @target.proficiency_bonus : 0) + @target.str_mod
-    acrobatics_stats = (@target.acrobatics_proficient? ? @target.proficiency_bonus : 0) + @target.dex_mod
+    if map && (map.distance(@source, target) * (map.feet_per_grid || 5)) > shove_reach_ft
+      return
+    end
 
+    strength_roll = nil
+    contested_roll = nil
     shove_success = false
-    if @target.incapacitated?
+    if target.incapacitated?
       shove_success = true
     else
+      strength_roll = @source.athletics_check!(battle)
+      athletics_stats = (target.athletics_proficient? ? target.proficiency_bonus : 0) + target.str_mod
+      acrobatics_stats = (target.acrobatics_proficient? ? target.proficiency_bonus : 0) + target.dex_mod
+
       contested_roll = if athletics_stats > acrobatics_stats
-          @target.athletics_check!(battle,
+          target.athletics_check!(battle,
                                    description: t("die_roll.contest"))
         else
-          @target.acrobatics_check!(
+          target.acrobatics_check!(
             opts[:battle], description: t("die_roll.contest"),
           )
         end
-      shove_success = strength_roll.result >= contested_roll.result
+      # Contests: a tie leaves the situation unchanged (defender wins).
+      shove_success = strength_roll.result > contested_roll.result
     end
 
     shove_loc = nil
     additional_effects = []
-    unless knock_prone
-      shove_loc = @target.push_from(map, *map.entity_or_object_pos(@source))
-      if shove_loc
-        trigger_results = map.area_trigger!(@target, shove_loc, false)
-        additional_effects += trigger_results
+    if shove_success && !knock_prone
+      source_pos = map&.entity_or_object_pos(@source)
+      target_pos = map&.entity_or_object_pos(target)
+      if source_pos && target_pos
+        begin
+          shove_loc = target.push_from(map, *source_pos)
+        rescue StandardError
+          shove_loc = nil
+        end
+        shove_loc = nil if shove_loc == target_pos
+        if shove_loc
+          trigger_results = map.area_trigger!(target, shove_loc, false)
+          additional_effects += trigger_results
+        end
       end
     end
     @result = if shove_success

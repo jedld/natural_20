@@ -343,7 +343,7 @@ module Natural20
         when :two_weapon_attack
           two_weapon_attack_actions(battle)
         when :push
-          ShoveAction.new(session, self, type)
+          PushAction.new(session, self, type)
         else
           Natural20::Action.new(session, self, type)
         end
