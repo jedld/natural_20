@@ -169,6 +169,7 @@ module Natural20
         complete = false
         if @death_fails >= 3
           complete = true
+          attributes[:death_info] = { cause: 'damage_while_dying' }
           dead!
           @death_saves = 0
           @death_fails = 0
@@ -191,6 +192,7 @@ module Natural20
         if knock_out
           before_state.children << apply_knock_unconscious!
         else
+          attributes[:death_info] = { cause: 'massive_damage' }
           before_state.children << dead!
         end
         before_state.children << battle.remove(self) if battle && familiar?
@@ -200,6 +202,7 @@ module Natural20
         elsif knock_out
           before_state.children << apply_knock_unconscious!
         elsif npc? || object?
+          attributes[:death_info] = { cause: 'killed' }
           before_state.children << dead!
         else
           before_state.children << unconscious!
@@ -541,6 +544,7 @@ module Natural20
         complete = false
         if @death_fails >= 3
           complete = true
+          attributes[:death_info] = { cause: 'failed_death_saves' }
           dead!
           @death_saves = 0
           @death_fails = 0
