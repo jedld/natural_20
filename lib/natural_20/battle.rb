@@ -3,7 +3,7 @@ module Natural20
   class Battle
     include Natural20::Weapons
     
-    attr_accessor :combat_order, :round, :current_party
+    attr_accessor :combat_order, :round, :current_party, :current_turn_index
     attr_reader :map, :entities, :session, :battle_log, :started, :in_combat, :current_turn_index
 
     # Create an instance of a battle
@@ -438,6 +438,8 @@ module Natural20
     def start_turn
       Natural20::EventManager.received_event(source: self, event: :start_of_round, in_battle: ongoing?)
 
+      # A readied action lapses at the start of the readier's own turn.
+      clear_ready_action(current_turn)
       Natural20::MonsterTraits.apply_regeneration(current_turn, self) if current_turn.respond_to?(:properties)
       current_turn.death_saving_throw!(self) if current_turn.unconscious? && !current_turn.stable?
     end
@@ -626,10 +628,89 @@ module Natural20
     end
 
     def trigger_event!(event, source, opt = {})
+      evaluate_ready_actions(event, source, opt)
       @battle_field_events[event.to_sym]&.each do |object, handler|
         object.send(handler, self, source, opt.merge(ui_controller: controller_for(source)))
       end
       @map.activate_map_triggers(event, source, opt.merge(ui_controller: controller_for(source)))
+    end
+
+    # --- Ready (Hold) actions --------------------------------------------
+
+    # @param entity [Natural20::Entity]
+    # @param state [Natural20::ReadyActionState]
+    def register_ready_action(entity, state)
+      @ready_actions ||= {}
+      @ready_actions[entity] = state
+    end
+
+    # @return [Natural20::ReadyActionState, nil]
+    def ready_action_for(entity)
+      @ready_actions&.[](entity)
+    end
+
+    def clear_ready_action(entity)
+      @ready_actions&.delete(entity)
+    end
+
+    # Pluggable resolver: call(state, event_name, payload, battle, owner).
+    # The deterministic default executes 'attack' specs as a reaction.
+    def set_ready_action_resolver(resolver)
+      @ready_action_resolver = resolver
+    end
+
+    def evaluate_ready_actions(event, source, payload = {})
+      return if @ready_actions.nil? || @ready_actions.empty?
+
+      @ready_actions.dup.each do |owner, state|
+        next if owner == source || owner.dead?
+        next unless ready_trigger_match?(state, event, source, payload, owner)
+
+        payload = payload.merge(source: source)
+        if @ready_action_resolver
+          @ready_action_resolver.call(state, event.to_s, payload, self, owner)
+        else
+          execute_ready_action(state, event, source, owner)
+        end
+        @ready_actions.delete(owner)
+      end
+    end
+
+    def ready_trigger_match?(state, event, source, payload, owner)
+      trig = state.trigger
+      return false unless trig['event'].to_s == event.to_s
+      return false unless ready_subject_match?(trig['subject_filter'], source, owner)
+
+      uids = trig['subject_uids']
+      return false if uids && !uids.empty? && !uids.map(&:to_s).include?(source.entity_uid.to_s)
+
+      case trig['condition'].to_s
+      when 'adjacent_to_self'
+        range = (trig['range_ft'] || 5).to_i
+        @map && @map.distance(source, owner) * @map.feet_per_grid <= range
+      else
+        true
+      end
+    end
+
+    def ready_subject_match?(filter, source, owner)
+      case filter.to_s
+      when 'all', 'any' then true
+      when 'allies' then allies?(owner, source)
+      else opposing?(owner, source)
+      end
+    end
+
+    def execute_ready_action(state, event, source, owner)
+      spec = state.action_spec
+      case spec['kind']
+      when 'attack'
+        action = AttackAction.new(session, owner, :attack)
+        action.using = spec['weapon']
+        action.as_reaction = true
+        action.resolve(session, @map, battle: self, target: source)
+        commit(action)
+      end
     end
 
     # Consumes an action resource

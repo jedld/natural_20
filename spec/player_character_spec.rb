@@ -16,7 +16,7 @@ RSpec.describe Natural20::PlayerCharacter do
     specify '#available_actions' do
       expect(@player.available_actions(session,
                                        @battle).map(&:to_s)).to eq ['Spell', 'Look', 'Attack', 'Move', 'Use item',
-                                                                    'Interact', 'Ground interact', 'Inventory', 'Grapple', 'Drop grapple', 'Shove', 'Push']
+                                                                    'Interact', 'Ground interact', 'Inventory', 'Grapple', 'Drop grapple', 'Shove', 'Push', 'Ready']
     end
 
     specify '#spell_attack_modifier' do
@@ -113,7 +113,7 @@ RSpec.describe Natural20::PlayerCharacter do
       specify do
         expect(@player.available_actions(session,
                                          @battle).map(&:to_s)).to eq ['Look', 'Attack', 'Attack', 'Attack', 'Move', 'Dash', 'Hide', 'Help', 'Dodge',
-                                                                      'Use item', 'Interact', 'Inventory', 'Grapple', 'Shove', 'Push', 'Prone', 'Short rest', 'Second wind']
+                                                                      'Use item', 'Interact', 'Inventory', 'Grapple', 'Shove', 'Push', 'Prone', 'Short rest', 'Ready', 'Second wind']
       end
       specify 'opportunity attacks' do
         expect(@player.available_actions(session,

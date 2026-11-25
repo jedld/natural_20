@@ -26,6 +26,7 @@ en:
     prone: Go Prone
     push: Shove (Push Away)
     short_rest: Short Rest
+    ready: Ready (Hold)
     shove: Shove (Knock Prone)
     spell: Spellcasting
     spell_choice: '%{spell} (%{level})'

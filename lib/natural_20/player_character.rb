@@ -12,7 +12,7 @@ module Natural20
     attr_accessor :hp, :other_counters, :resistances, :experience_points, :class_properties, :spell_slots
 
     ACTION_LIST = %i[spell first_aid look attack move dash hide help dodge disengage use_item interact ground_interact inventory disengage_bonus
-                     dash_bonus hide_bonus grapple escape_grapple drop_grapple shove push prone stand short_rest two_weapon_attack].freeze
+                     dash_bonus hide_bonus grapple escape_grapple drop_grapple shove push prone stand short_rest two_weapon_attack ready].freeze
 
     # @param session [Natural20::Session]
     def initialize(session, properties)
@@ -315,6 +315,8 @@ module Natural20
           StandAction.new(session, self, type)
         when :short_rest
           ShortRestAction.new(session, self, type)
+        when :ready
+          ReadyAction.new(session, self, :ready)
         when :dash_bonus
           action = DashBonusAction.new(session, self, :dash_bonus)
           action.as_bonus_action = true
