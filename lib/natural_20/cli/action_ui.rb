@@ -164,6 +164,10 @@ module Natural20::ActionUI
       cont = cont.next.call(*param)
       break if param.nil?
     end
+    # 5e knockout: melee attacks can offer a nonlethal option.
+    if cont.respond_to?(:can_knock_unconscious?) && cont.can_knock_unconscious?
+      cont.knock_unconscious = prompt.yes?(t(:knock_unconscious_question))
+    end
     @action = cont
   end
 

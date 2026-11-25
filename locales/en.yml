@@ -149,6 +149,9 @@ en:
     spell_attack: 'Spell Attack: +%{spell_attack}'
     subrace: 'Subrace: %{race}'
   character_status_line: 'AC: %{ac} HP: %{hp}/%{max_hp} actions: %{total_actions} bonus action: %{bonus_action}, movement: %{available_movement} ft. statuses: %{statuses}'
+  death_save_line: 'Death saves: %{successes}/%{target} successes, %{failures}/%{target} failures'
+  concentration_line: 'Concentrating on: %{effect}'
+  knock_unconscious_question: 'Knock target unconscious instead of killing?'
   dead_goblin_items: Dead Goblin's items
   dice_roll:
     ability_score: 'Rolling for ability score #%{roll_num}'

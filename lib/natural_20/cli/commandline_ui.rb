@@ -219,6 +219,14 @@ class CommandlineUI < Natural20::Controller
 
       puts t(:character_status_line, ac: entity.armor_class, hp: entity.hp, max_hp: entity.max_hp, total_actions: entity.total_actions(battle), bonus_action: entity.total_bonus_actions(battle),
                                      available_movement: entity.available_movement(battle), statuses: entity.statuses.to_a.join(","))
+      if (death_saves = entity.death_save_info)
+        puts t(:death_save_line, successes: death_saves[:successes], failures: death_saves[:failures],
+                                 target: death_saves[:target]).colorize(:red)
+      end
+      if entity.concentration
+        label = entity.concentration.try(:label) || entity.concentration.try(:name) || entity.concentration
+        puts t(:concentration_line, effect: label).colorize(:yellow)
+      end
       entity.active_effects.each do |effect|
         puts t(:effect_line, effect_name: effect[:effect].label, source: effect[:source].name)
       end

@@ -81,6 +81,10 @@ module Natural20
     def npc_token(pos_x, pos_y)
       entity = tokens[pos_x][pos_y]
       color = (entity[:entity]&.color.presence || DEFAULT_TOKEN_COLOR).to_sym
+      # Dying creatures (unconscious, not stable) render red; stable ones yellow.
+      if entity[:entity]&.unconscious?
+        color = entity[:entity].stable? ? :yellow : :red
+      end
       token(entity, pos_x, pos_y).colorize(color)
     end
 
