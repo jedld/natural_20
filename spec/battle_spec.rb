@@ -72,7 +72,8 @@ RSpec.describe Natural20::Battle do
                                     second_hand: nil,
                                     advantage_mod: 0,
                                     adv_info: [[],[]],
-                                    npc_action: nil
+                                    npc_action: nil,
+                                    knock_unconscious: false
                                   }])
 
       expect(@fighter.item_count('arrows')).to eq(20)
