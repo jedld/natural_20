@@ -78,7 +78,10 @@ module Natural20
 
     attr_reader :name
 
-    attr_reader :max_hp
+    # Hit point maximum, accounting for life-drain reduction until a long rest.
+    def max_hp
+      [@max_hp - Natural20::MonsterTraits.max_hp_reduction(self), 0].max
+    end
 
     def npc?
       true

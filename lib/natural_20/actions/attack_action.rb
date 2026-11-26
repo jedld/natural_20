@@ -5,7 +5,7 @@ class AttackAction < Natural20::Action
   include Natural20::AttackHelper
   extend Natural20::ActionDamage
 
-  attr_accessor :target, :using, :npc_action, :as_reaction, :thrown, :second_hand, :knock_unconscious
+  attr_accessor :target, :using, :npc_action, :as_reaction, :thrown, :second_hand, :knock_unconscious, :grapple_instead
   attr_reader :advantage_mod
 
   # @param entity [Natural20::Entity]
@@ -28,6 +28,7 @@ class AttackAction < Natural20::Action
       action_type: @action_type,
       target: @target&.entity_uid,
       using: @using,
+      grapple_instead: !!grapple_instead,
       npc_action: @npc_action,
       as_reaction: @as_reaction,
       thrown: @thrown,
@@ -117,10 +118,35 @@ class AttackAction < Natural20::Action
       when :prone
         txn(item[:source], :prone!)
       when :damage
-        damage_event(item, battle)
+        # no_damage attacks (e.g. a vampire's charm) still consume the action
+        # but never deal weapon damage.
+        damage_event(item, battle) unless item[:npc_action].is_a?(Hash) && item[:npc_action][:no_damage]
         consume_resource(battle, item)
       when :additional_damage
         damage_event(item, battle)
+        applied = item[:applied_damage].to_i
+        if item[:life_drain] && applied.positive? && !item[:target].object?
+          Natural20::EventManager.received_event({ event: :life_drain, source: item[:source],
+                                                   target: item[:target], value: applied })
+          Natural20::MonsterTraits.reduce_max_hp(item[:target], applied, battle)
+          item[:source].heal!(applied) unless item[:source].dead?
+        end
+      when :grapple_on_hit
+        target = item[:target]
+        unless target.dead?
+          target.grappled_by!(item[:source])
+          if item[:escape_dc]
+            dcs = (target.attributes[:grapple_escape_dcs] ||= {})
+            dcs[item[:source].entity_uid] = item[:escape_dc].to_i
+          end
+          Natural20::EventManager.received_event({ event: :grappled_on_hit, source: item[:source],
+                                                   target: target, escape_dc: item[:escape_dc] || '-',
+                                                   damage_type: item[:damage_type] || 'weapon' })
+        end
+      when :charmed
+        context = item[:context] || {}
+        Natural20::MonsterTraits.apply_charm(item[:source], context[:source],
+                                             save_dc: context[:save_dc], duration: context[:duration])
       when :miss
         consume_resource(battle, item)
         Natural20::EventManager.received_event({ attack_roll: item[:attack_roll],
@@ -178,10 +204,22 @@ class AttackAction < Natural20::Action
 
     # handle multiattacks
     if battle.entity_state_for(item[:source])
-      battle.entity_state_for(item[:source])[:multiattack]&.each do |_group, attacks|
-        if attacks.include?(item[:attack_name])
-          attacks.delete(item[:attack_name])
-          item[:source].clear_multiattack!(battle) if attacks.empty?
+      state = battle.entity_state_for(item[:source])
+      attack_name = item[:attack_name]
+      narrowed = false
+      if attack_name && state[:multiattack_combos]&.any? &&
+         item[:npc_action].is_a?(Hash) && item[:npc_action][:multiattack_group] &&
+         !item[:as_reaction] && !item[:second_hand]
+        Multiattack.narrow_multiattack_groups(state, attack_name)
+        narrowed = true
+        item[:source].clear_multiattack!(battle) unless state[:multiattack].values.any?
+      end
+      unless narrowed
+        state[:multiattack]&.each do |_group, attacks|
+          if attacks.include?(attack_name)
+            attacks.delete(attack_name)
+            item[:source].clear_multiattack!(battle) if attacks.empty?
+          end
         end
       end
     end
@@ -224,29 +262,41 @@ class AttackAction < Natural20::Action
 
     weapon, attack_name, attack_mod, damage_roll, ammo_type = get_weapon_info(opts)
 
-    # DnD 5e advantage/disadvantage checks
-    @advantage_mod, adv_info = target_advantage_condition(battle, @source, target, weapon)
+    force_hit = !!(weapon && weapon[:force_hit])
+    no_damage = !!(weapon && weapon[:no_damage])
 
-    # determine eligibility for the 'Protection' fighting style
-    evaluate_feature_protection(battle, map, target, adv_info) if map
+    # DnD 5e advantage/disadvantage checks
+    if force_hit
+      # Forced hits (e.g. a vampire's charm): no attack roll.
+      @advantage_mod = 0
+      adv_info = [[], []]
+    else
+      @advantage_mod, adv_info = target_advantage_condition(battle, @source, target, weapon)
+
+      # determine eligibility for the 'Protection' fighting style
+      evaluate_feature_protection(battle, map, target, adv_info) if map
+    end
 
     # perform the dice rolls
-    attack_roll = Natural20::DieRoll.roll("1d20+#{attack_mod}", disadvantage: with_disadvantage?,
-                                                                advantage: with_advantage?,
-                                                                description: t('dice_roll.attack'), entity: @source, battle: battle)
+    attack_roll = nil
+    unless force_hit
+      attack_roll = Natural20::DieRoll.roll("1d20+#{attack_mod}", disadvantage: with_disadvantage?,
+                                                                    advantage: with_advantage?,
+                                                                    description: t('dice_roll.attack'), entity: @source, battle: battle)
 
-    @source.send(:resolve_trigger, :attack_resolved, target: target)
+      @source.send(:resolve_trigger, :attack_resolved, target: target)
 
-    # handle the lucky feat
-    attack_roll = attack_roll.reroll(lucky: true) if @source.class_feature?('lucky') && attack_roll.nat_1?
+      # handle the lucky feat
+      attack_roll = attack_roll.reroll(lucky: true) if @source.class_feature?('lucky') && attack_roll.nat_1?
+      after_attack_roll_hook(battle, target, source, attack_roll, effective_ac(battle, target).first)
+    end
     target_ac, _cover_ac = effective_ac(battle, target)
-    after_attack_roll_hook(battle, target, source, attack_roll, target_ac)
 
     # 5e: a melee attack against an unconscious creature is an automatic
     # critical hit (the creature is helpless at melee range).
     auto_crit = target.unconscious? && weapon[:type] != 'ranged_attack' && !thrown &&
                 (battle.nil? || battle.map.distance(@source, target) * battle.map.feet_per_grid <= 5)
-    crit = attack_roll.nat_20? || auto_crit
+    crit = !attack_roll.nil? && (attack_roll.nat_20? || auto_crit)
 
     if @source.class_feature?('sneak_attack') && (weapon[:properties]&.include?('finesse') || weapon[:type] == 'ranged_attack') && (with_advantage? || (battle && battle.enemy_in_melee_range?(
       target, [@source]
@@ -255,8 +305,13 @@ class AttackAction < Natural20::Action
                                                                               description: t('dice_roll.sneak_attack'), entity: @source, battle: battle)
     end
 
-    damage = Natural20::DieRoll.roll(damage_roll, crit: crit, description: t('dice_roll.damage'),
-                                                  entity: @source, battle: battle)
+    damage = if grapple_instead || no_damage || damage_roll.nil?
+               # grappling (or a no-damage effect) deals no weapon damage
+               Natural20::DieRoll.new([0], 0)
+             else
+               Natural20::DieRoll.roll(damage_roll, crit: crit, description: t('dice_roll.damage'),
+                                                 entity: @source, battle: battle)
+             end
 
     if @source.class_feature?('great_weapon_fighting') && (weapon[:properties]&.include?('two_handed') || (weapon[:properties]&.include?('versatile') && entity.used_hand_slots <= 1.0))
       damage.rolls.map do |roll|
@@ -276,7 +331,9 @@ class AttackAction < Natural20::Action
     damage = check_weapon_bonuses(battle, weapon, damage, attack_roll)
 
     cover_ac_adjustments = 0
-    hit = if attack_roll.nat_20?
+    hit = if force_hit
+            true
+          elsif attack_roll.nat_20?
             true
           elsif attack_roll.nat_1?
             false
@@ -315,6 +372,17 @@ class AttackAction < Natural20::Action
       }
       # NPC attack riders (additional_damage): same hit instance, separate
       # damage type (resistances/vulnerabilities apply per rider).
+      grapple = @grapple_instead ? Natural20::MonsterTraits.grapple_instead_config(weapon) : nil
+      if grapple
+        @result << {
+          source: @source,
+          target: target,
+          type: :grapple_on_hit,
+          battle: battle,
+          escape_dc: grapple[:escape_dc],
+          damage_type: weapon[:damage_type]
+        }
+      end
       unless weapon[:additional_damage].blank?
         weapon[:additional_damage].each do |rider|
           @result << {
@@ -332,6 +400,7 @@ class AttackAction < Natural20::Action
                                             description: t('dice_roll.damage'), entity: @source, battle: battle),
             as_reaction: !!as_reaction,
             npc_action: npc_action,
+            life_drain: !!rider[:life_drain],
             _hit_state: hit_state
           }
         end
@@ -350,9 +419,11 @@ class AttackAction < Natural20::Action
               if effect[:success]
                 @result << target.apply_effect(effect[:success], battle: battle,
                                                                  flavor: effect[:flavor_success])
+                attach_on_hit_context(@result.last, effect)
               end
             elsif effect[:fail]
               @result << target.apply_effect(effect[:fail], battle: battle, flavor: effect[:flavor_fail])
+              attach_on_hit_context(@result.last, effect)
             end
           else
             target.apply_effect(effect[:effect])
@@ -438,7 +509,32 @@ class AttackAction < Natural20::Action
     [weapon, attack_name, attack_mod, damage_roll, ammo_type]
   end
 
+  # Validation: NPC attacks with target_if / target_creature_types keys and
+  # charmed creatures attacking their charmer.
+  def validate(battle_map = nil, target: nil, battle: nil)
+    @errors.clear
+    target ||= @target
+    return if target.nil? || !target.respond_to?(:entity_uid)
+
+    issue = Natural20::MonsterTraits.attack_target_issue(
+      @source, target, npc_action.is_a?(Hash) ? npc_action : nil
+    )
+    @errors << t(issue) if issue
+  end
+
   protected
+
+  # Carry the on_hit save/attacker context on status effect result items so
+  # apply! can rebuild source-linked effects (e.g. a vampire's Charm).
+  def attach_on_hit_context(item, effect)
+    return if item.nil?
+
+    item[:context] = {
+      source: @source,
+      save_dc: effect[:save_dc],
+      duration: effect[:duration]
+    }
+  end
 
   # determine eligibility for the 'Protection' fighting style
   def evaluate_feature_protection(battle, map, target, adv_info)

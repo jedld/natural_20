@@ -137,7 +137,7 @@ module Natural20
     #   Objects always ignore this.
     # @param damage_type [String] used for regeneration suppression and
     #   undead fortitude.
-    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false, damage_type: nil, hit_state: nil)
+    def take_damage!(dmg, battle: nil, critical: false, knock_unconscious: false, damage_type: nil, hit_state: nil, item: nil)
       before_state = new_state(self)
       before_state.states[:hp] = @hp
       already_down = unconscious? || dead?
@@ -184,11 +184,19 @@ module Natural20
         hit_state[:overflow] = overflow
       end
 
+      # Misty Escape takes precedence over death and falling unconscious
+      # (SRD vampire): the creature turns to mist instead of dropping.
+      misty_escape = @hp <= 0 && dmg.positive? && !already_down && !knock_out &&
+                     respond_to?(:properties) &&
+                     Natural20::MonsterTraits.misty_escape_config(self) &&
+                     !Natural20::MonsterTraits.in_mist_form?(self)
+
       if @hp <= 0 && dmg.positive? && !already_down && !object? &&
          Natural20::MonsterTraits.try_undead_fortitude(self, dmg, damage_type: damage_type,
                                                               critical: critical, battle: battle)
         @hp = 1
-      elsif @hp.negative? && overflow >= @properties[:max_hp]
+        misty_escape = false
+      elsif @hp.negative? && overflow >= @properties[:max_hp] && !misty_escape
         if knock_out
           before_state.children << apply_knock_unconscious!
         else
@@ -196,7 +204,7 @@ module Natural20
           before_state.children << dead!
         end
         before_state.children << battle.remove(self) if battle && familiar?
-      elsif @hp <= 0
+      elsif @hp <= 0 && !misty_escape
         if already_down
           # already on the ground; nothing else to do
         elsif knock_out
@@ -211,6 +219,12 @@ module Natural20
       end
 
       @hp = 0 if @hp <= 0
+      item[:applied_damage] = dmg if item
+
+      # Repeat charm saves when the charmer's side harmed us.
+      if dmg.positive? && item && attributes[:charmed_by]
+        Natural20::MonsterTraits.on_harmed_while_charmed(self, item[:source], battle)
+      end
 
       # Concentration check on damage (5e): DC 10 or half the damage.
       if @hp.positive? && dmg.positive? && concentration
@@ -230,6 +244,10 @@ module Natural20
       end
 
       Natural20::EventManager.received_event({ source: self, event: :damage, value: dmg })
+
+      if misty_escape
+        Natural20::MonsterTraits.try_misty_escape(self, battle: battle, session: @session)
+      end
 
       before_state
     end
@@ -1432,6 +1450,7 @@ module Natural20
     # Long rest: full healing plus reset of all once-per-rest trait pools
     # (legendary resistance, undead fortitude, legendary actions...).
     def long_rest!(battle: nil, force: false)
+      Natural20::MonsterTraits.clear_max_hp_reduction(self)
       @hp = max_hp
       @death_saves = 0
       @death_fails = 0

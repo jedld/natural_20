@@ -1,0 +1,35 @@
+---
+kind: Sunken Zombie
+description: 'Test undead with Undead Fortitude: when reduced to 0 HP it instead drops to 1 HP, once per long rest.'
+size: medium
+race:
+- undead
+alignment: neutral_evil
+default_ac: 12
+max_hp: 30
+hp_die: 5d8+10
+speed: 20
+passive_perception: 8
+token:
+ - Z
+ability:
+  str: 16
+  dex: 8
+  con: 16
+  int: 3
+  wis: 11
+  cha: 5
+cr: 2
+xp: 450
+proficiency_bonus: 2
+cannot_speak: true
+undead_fortitude: true
+actions:
+- name: slam
+  type: melee_attack
+  range: 5
+  targets: 1
+  attack: 5
+  damage: 6
+  damage_die: 1d6+3
+  damage_type: bludgeoning

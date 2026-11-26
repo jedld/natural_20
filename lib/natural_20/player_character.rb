@@ -58,11 +58,12 @@ module Natural20
     end
 
     def max_hp
-      if class_feature?('dwarven_toughness')
-        @properties[:max_hp] + level
-      else
-        @properties[:max_hp]
-      end
+      base = if class_feature?('dwarven_toughness')
+               @properties[:max_hp] + level
+             else
+               @properties[:max_hp]
+             end
+      [base - Natural20::MonsterTraits.max_hp_reduction(self), 0].max
     end
 
     def armor_class

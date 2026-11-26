@@ -45,6 +45,14 @@ Revived in parity with the python engine (`jedld/natural_20.py`); web layer excl
   enemy help distracts and grants the attacker advantage only from a conscious ally other
   than the attacker; distractions are used up by the attack. `DieRoll.last_roll` added
   (ported `test_help_action.py`, `test_first_aid_action.py`)
+- Monster traits batch 2: Misty Escape (`misty_escape:` YAML; turns to mist at 0 HP, destroyed
+  when blocked, `tick_misty_escape` recovery), multiattack combos (`multiattack:` YAML with
+  combo narrowing via `Multiattack.narrow_multiattack_groups`), NPC attack riders
+  `grapple_instead` (escape DC stored in `attributes[:grapple_escape_dcs]`), `force_hit` /
+  `no_damage` attacks, `target_if` / `target_creature_types` validation, `life_drain`
+  (max-HP reduction restored on long rest, attacker heals), and source-linked Charm
+  (`apply_charm` / `is_charmed_by?` / repeat save when the charmer's side harms you)
+  (ported `test_monster_traits.py` misty-escape + vampire-attack cases)
 - TUI: death-save and concentration status lines, dying/stable token colors
 - GitHub Actions CI for Ruby 3.2 / 3.4 / 4.0
 

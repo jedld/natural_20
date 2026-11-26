@@ -378,6 +378,10 @@ en:
   validation:
     shove:
       invalid_target_size: The target must be no more than one size larger than you
+    attack:
+      target_condition: The target does not meet this attack's conditions
+      charmed_by_target: A charmed creature cannot attack the charmer
+      target_creature_type: This attack can only target certain creature types
     targeting:
       self: You cannot target yourself
       out_of_range: 'Target out of range: %{distance_ft} ft away, range is %{range_ft} ft'

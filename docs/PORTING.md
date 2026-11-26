@@ -14,7 +14,7 @@ the file name of the python suite they mirror (`spec/<name>_spec.rb` <-> python
 | `test_roll_initiative_validation.py` | `spec/initiative_validation_spec.rb` | engine cases (no Flask blueprint) |
 | `test_modifier_stacking.py` | `spec/modifier_stacking_spec.rb` | full |
 | `test_concentration_tracker.py` | `spec/concentration_tracker_spec.rb` | tracker cases (bless migration omitted) |
-| `test_monster_traits.py` | `spec/monster_traits_spec.rb` | legendary resistance + policy, regeneration, undead fortitude, magic resistance (misty escape, vampire attack riders, JEV/autobuild cases pending) |
+| `test_monster_traits.py` | `spec/monster_traits_spec.rb` | legendary resistance + policy, regeneration, undead fortitude, magic resistance, misty escape, multiattack combos, vampire attack riders (`additional_damage`/`grapple_instead`/`life_drain`/charm) — JEV/autobuild/serialization/AI cases pending |
 | `test_combat_turn_rules.py` | `spec/combat_turn_rules_spec.rb` | skip_dead_turns, end_of_round dedup, unconscious melee auto-crit, NPC `additional_damage` riders with shared hit-state (NPC cantrip case pending) |
 | `test_death_save_damage_hits.py` | `spec/death_save_damage_hits_spec.rb` | full; `attributes[:death_info]` causes |
 | `test_ready_action.py` | `spec/ready_action_spec.rb` | engine cases (webapp LLM resolvers + serialization pending) |
@@ -32,7 +32,10 @@ Engine support added along the way:
 
 - `Entity#take_damage!` with `knock_unconscious:` / `damage_type:` / `hit_state:`, concentration checks on damage
 - `Natural20::MonsterTraits` (YAML keys: `legendary_resistance`, `legendary_resistance_policy`,
-  `regeneration`, `undead_fortitude`, `magic_resistance`) — see the module docstring
+  `regeneration`, `undead_fortitude`, `magic_resistance`, `misty_escape`) — see the module docstring;
+  charm table (`attributes[:charmed_by]`), life-drain max-HP reduction
+  (`reduce_max_hp` / `clear_max_hp_reduction`, cleared by `long_rest!`),
+  `attack_target_issue` (`target_if` / `target_creature_types`) and `grapple_instead_config`
 - `Battle` concentration tracker + `validate_opposing_groups!` + `build_opposing_groups` + `set_current_turn`
 - Entity modifier registry (`add_modifier` / `collect_modifiers` / `remove_modifier`)
 - `Entity#attributes`, `Entity#long_rest!`, `BattleMap#move_to`, `DieRoll.fudge`
@@ -58,8 +61,9 @@ Broad areas, roughly in priority order:
 2. Spell framework: `test_spell_action`, slot upcasting + per-turn casting rules,
    then spell suites (`test_thunderwave_spell`, `test_fireball_spell`, `test_sleep_spell`,
    `test_sanctuary_spell`, counterspell reaction, mirror image, ...).
-3. `test_monster_traits.py` remainder: misty escape, multiattack combos, attack riders
-   (`additional_damage`, `grapple_instead`, life drain), charm source-linking.
+3. `test_monster_traits.py` remainder: JEV/autobuild option filtering, action
+   serialization of `grapple_instead`, and the heuristic-multiattack AI cases
+   (needs the JEV planner and `autobuild`).
 4. Map/targeting/pathfinding (remainder): `test_map` (extend the existing Ruby
    `battle_map_spec` with the python cases).
 5. Serialization/save-load: `test_serialization`, `test_effect_serialization_roundtrip`.
