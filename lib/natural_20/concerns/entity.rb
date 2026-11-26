@@ -682,6 +682,14 @@ module Natural20
                                            end
     end
 
+    # Does this creature have a pending ally Help waiting on its next ability check?
+    def has_help?(battle = nil)
+      state = battle&.entity_state_for(self)
+      return false unless state
+
+      state[:target_effect].values.include?(:help_ability_check)
+    end
+
     # Checks if an entity still has an action available
     # @param battle [Natural20::Battle]
     def action?(battle = nil)
@@ -870,7 +878,9 @@ module Natural20
 
         define_method("#{skill}_check!") do |battle = nil, opts = {}|
           modifiers = send(:"#{skill}_mod")
-          DieRoll.roll_with_lucky(self, "1d20+#{modifiers}", description: opts.fetch(:description, t("dice_roll.#{skill}")),
+          helped = !battle.nil? && battle.helped_for_check?(self)
+          DieRoll.roll_with_lucky(self, "1d20+#{modifiers}", advantage: helped,
+                                                             description: opts.fetch(:description, t("dice_roll.#{skill}")),
                                                              battle: battle)
         end
       end

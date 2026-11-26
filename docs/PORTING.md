@@ -22,6 +22,8 @@ the file name of the python suite they mirror (`spec/<name>_spec.rb` <-> python
 | `test_grappler_rules.py` | `spec/grappler_rules_spec.rb` | engine subset (2024-ruleset + JEV leaf-desc cases pending) |
 | `test_stand_action.py` | `spec/stand_action_spec.rb` | full |
 | `test_shove_action.py` | `spec/shove_action_spec.rb` | 2014 contested-check RAW (2024 saving-throw class pending) |
+| `test_help_action.py` | `spec/help_action_spec.rb` | full engine cases (autobuild replaced by `valid_targets_for` / explicit construction) |
+| `test_first_aid_action.py` | `spec/first_aid_action_spec.rb` | engine cases (autobuild via `unconscious_targets`) |
 
 Engine support added along the way:
 
@@ -38,14 +40,18 @@ Engine support added along the way:
   death/unconsciousness releases grapples both directions
 - `ShoveAction`/`PushAction` RAW: `knock_prone` default per action type, tie goes to defender,
   push only on success (blocked push does nothing), self/out-of-range/size validation
+- Help: ally help grants advantage on the helped creature's next ability check
+  (`Battle#helped_for_check?`, consumed on use); enemy help distracts (`Battle#do_distract`),
+  helping the attacker only when the helper is a conscious ally other than the attacker;
+  used-up distractions are dismissed on the attack. `DieRoll.last_roll` added
 
 ## Remaining python suites to port (next milestones)
 
 Broad areas, roughly in priority order:
 
-1. Action suites (remainder): `test_help_action`, `test_hide_action`, `test_first_aid_action`,
-   `test_pickpocket_*` (port the python cases against the existing Ruby actions and fill
-   rule gaps they expose).
+1. Action suites (remainder): `test_hide_action` (needs the python hidden-status +
+   passive-perception visibility model, best done together with the map/targeting batch),
+   `test_pickpocket_*` (4 suites; pickpocket feature not in Ruby yet).
 2. Spell framework: `test_spell_action`, slot upcasting + per-turn casting rules,
    then spell suites (`test_thunderwave_spell`, `test_fireball_spell`, `test_sleep_spell`,
    `test_sanctuary_spell`, counterspell reaction, mirror image, ...).

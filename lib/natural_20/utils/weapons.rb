@@ -56,7 +56,8 @@ module Natural20::Weapons
     disadvantage << :target_dodge if target.dodge?(battle)
     disadvantage << :armor_proficiency unless source.proficient_with_equipped_armor?
     advantage << :squeezed if target.squeezed?
-    advantage << :being_helped if battle && battle.help_with?(target)
+    distract_helpers = battle ? battle.help_with(target).reject { |helper, _type| helper == source || !helper.conscious? || !battle.allies?(source, helper) } : {}
+    advantage << :being_helped unless distract_helpers.empty?
    
     if weapon && weapon[:type] == 'ranged_attack' && battle.map
       disadvantage << :ranged_with_enemy_in_melee if battle.enemy_in_melee_range?(source, source_pos: source_pos)

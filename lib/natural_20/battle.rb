@@ -183,10 +183,41 @@ module Natural20
       end
     end
 
+    def do_distract(source, target)
+      @entities[target][:target_effect][source] = :help
+    end
+
     def help_with?(target)
       return @entities[target][:target_effect].values.include?(:help) if @entities[target]
 
       false
+    end
+
+    # Helpers currently distracting +target+ (helper => :distract).
+    def help_with(target)
+      return {} unless @entities[target]
+
+      @entities[target][:target_effect].select { |_k, v| v == :help }
+    end
+
+    # A pending ally Help grants advantage on the next ability check; consumed
+    # on use.
+    def helped_for_check?(entity)
+      state = @entities[entity]
+      return false unless state
+
+      helpers = state[:target_effect].select { |_k, v| v == :help_ability_check }
+      return false if helpers.empty?
+
+      state[:target_effect].delete_if { |_k, v| v == :help_ability_check }
+      true
+    end
+
+    # Dismiss all distractions provided by +source+.
+    def dismiss_distract(source)
+      @entities.each_value do |entity_state|
+        entity_state[:target_effect]&.delete_if { |k, v| k == source && v == :help }
+      end
     end
 
     def dismiss_help_for(target)

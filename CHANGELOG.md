@@ -41,6 +41,10 @@ Revived in parity with the python engine (`jedld/natural_20.py`); web layer excl
 - RAW shove/push: `knock_prone` defaults per action type, contested ties go to the defender,
   a blocked push moves no one and does not knock prone, self/out-of-range/size validation
   (ported `test_shove_action.py` 2014 cases)
+- Help action parity: ally help grants advantage on the next ability check (consumed on use),
+  enemy help distracts and grants the attacker advantage only from a conscious ally other
+  than the attacker; distractions are used up by the attack. `DieRoll.last_roll` added
+  (ported `test_help_action.py`, `test_first_aid_action.py`)
 - TUI: death-save and concentration status lines, dying/stable token colors
 - GitHub Actions CI for Ruby 3.2 / 3.4 / 4.0
 

@@ -83,6 +83,11 @@ module Natural20
   end
 
   class DieRoll
+    class << self
+      # The most recently created roll (python-parity DieRoll.last_roll()).
+      attr_accessor :last_roll
+    end
+
     class DieRolls
       attr_accessor :rolls
 
@@ -133,7 +138,7 @@ module Natural20
       end
     end
 
-    attr_reader :rolls, :modifier, :die_sides, :roller
+    attr_reader :rolls, :modifier, :die_sides, :roller, :advantage, :disadvantage
 
     # Deterministic test rolls: fudge forces every roll of +die_type+ to
     # return +value+ (used by the ported python test-cases).
@@ -166,6 +171,7 @@ module Natural20
       @disadvantage = disadvantage
       @description = description
       @roller = roller
+      Natural20::DieRoll.last_roll = self
     end
 
     # This is a natural 20 or critical roll
