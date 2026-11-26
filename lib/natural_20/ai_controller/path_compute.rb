@@ -99,6 +99,76 @@ module AiController
       backtrace(source_x, source_y, destination_x, destination_y)
     end
 
+    # Compute paths to multiple destinations in a single Dijkstra pass.
+    # Returns { [x, y] => path-or-nil }. +available_movement_cost+ (in feet)
+    # trims paths that exceed the movement budget.
+    def compute_paths_to_multiple_destinations(source_x, source_y, destinations, available_movement_cost = nil)
+      result = {}
+      destinations.each { |d| result[d] = nil }
+      return result unless source_x.between?(0, @max_x - 1) && source_y.between?(0, @max_y - 1)
+
+      distances = Array.new(@max_x) { Array.new(@max_y, MAX_DISTANCE) }
+      parents = Array.new(@max_x) { Array.new(@max_y) }
+      pq = PriorityQueue.new
+      distances[source_x][source_y] = 0
+      pq.add_node [source_x, source_y], 0
+
+      until (entry = pq.pop).nil?
+        node, d = entry
+        break if d == MAX_DISTANCE
+
+        adjacent = get_adjacent_from(*node)
+        squeeze_adjacent = get_adjacent_from(*node, squeeze: true) - adjacent
+        visit_squares_with_parents(pq, adjacent, distances, parents, node, d)
+        visit_squares_with_parents(pq, squeeze_adjacent, distances, parents, node, d, 2)
+      end
+
+      destinations.each do |dx, dy|
+        next unless dx.is_a?(Integer) && dy.is_a?(Integer)
+        next unless dx.between?(0, @max_x - 1) && dy.between?(0, @max_y - 1)
+        next if distances[dx][dy] == MAX_DISTANCE
+
+        p = [[dx, dy]]
+        cursor = [dx, dy]
+        while parents[cursor[0]][cursor[1]]
+          cursor = parents[cursor[0]][cursor[1]]
+          p << cursor
+        end
+        p.reverse!
+        result[[dx, dy]] = available_movement_cost ? trim_path_to_cost(p, available_movement_cost) : p
+      end
+      result
+    end
+
+    def visit_squares_with_parents(pq, adjacent_squares, distances, parents, from_node, distance, override_move_cost = nil)
+      adjacent_squares.each do |node|
+        move_cost = override_move_cost || @map.difficult_terrain?(@entity, node[0], node[1], @battle) ? 2 : 1
+        current_distance = distance + move_cost
+        if distances[node[0]][node[1]] > current_distance
+          distances[node[0]][node[1]] = current_distance
+          parents[node[0]][node[1]] = from_node
+          pq.add_node node, current_distance
+        end
+      end
+    end
+    private :visit_squares_with_parents
+
+    # Trim a path so the cumulative movement cost (in feet) stays within the budget.
+    def trim_path_to_cost(path, available_movement_cost)
+      budget = available_movement_cost.to_i
+      spent = 0
+      trimmed = [path.first]
+      path.each_cons(2) do |(_x1, _y1), (x2, y2)|
+        cost = (@map.difficult_terrain?(@entity, x2, y2, @battle) ? 2 : 1) * @map.feet_per_grid
+        break if spent + cost > budget
+
+        spent += cost
+        trimmed << [x2, y2]
+      end
+      trimmed
+    end
+    private :trim_path_to_cost
+
     def incremental_path(source_x, source_y, destination_x, destination_y)
       rpath = backtrace(source_x, source_y, destination_x, destination_y, show_cost: true)
       return rpath if rpath && rpath.size > 1

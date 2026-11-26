@@ -24,6 +24,9 @@ the file name of the python suite they mirror (`spec/<name>_spec.rb` <-> python
 | `test_shove_action.py` | `spec/shove_action_spec.rb` | 2014 contested-check RAW (2024 saving-throw class pending) |
 | `test_help_action.py` | `spec/help_action_spec.rb` | full engine cases (autobuild replaced by `valid_targets_for` / explicit construction) |
 | `test_first_aid_action.py` | `spec/first_aid_action_spec.rb` | engine cases (autobuild via `unconscious_targets`) |
+| `test_map_targeting.py` | `spec/map_targeting_spec.rb` | `squares_in_radius` / `squares_in_emanation` / `squares_in_line` geometry |
+| `test_path_compute.py` | `spec/path_compute_spec.rb` | engine cases; equal-cost tie-breaks asserted as path shape; door-nav cases pending the door feature |
+| `test_targeting_range.py` | `spec/targeting_range_spec.rb` | `resolve_targeting_range_ft` + param-dict `compute_max_weapon_range` |
 
 Engine support added along the way:
 
@@ -57,8 +60,8 @@ Broad areas, roughly in priority order:
    `test_sanctuary_spell`, counterspell reaction, mirror image, ...).
 3. `test_monster_traits.py` remainder: misty escape, multiattack combos, attack riders
    (`additional_damage`, `grapple_instead`, life drain), charm source-linking.
-4. Map/targeting/pathfinding: `test_map`, `test_targeting_range`, `test_map_targeting`,
-   `test_path_compute` (extend existing Ruby specs with the python cases).
+4. Map/targeting/pathfinding (remainder): `test_map` (extend the existing Ruby
+   `battle_map_spec` with the python cases).
 5. Serialization/save-load: `test_serialization`, `test_effect_serialization_roundtrip`.
 6. Rest/progression: `test_short_rest`, `test_rest_restrictions`, `test_progression`.
 7. Controller AI: `test_generic_controller`, `test_npc_battle_ai` vs `AiController::Standard`.

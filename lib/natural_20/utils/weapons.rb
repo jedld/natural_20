@@ -1,8 +1,70 @@
 # reusable utility methods for weapon calculations
 module Natural20::Weapons
 
+  # Resolve targeting range (feet) from a targeting-param dict or a
+  # weapon-backed spec (python parity weapons.resolve_targeting_range_ft).
+  def resolve_targeting_range_ft(session, spec, default: 5)
+    unless spec.is_a?(Hash)
+      return spec.to_i if spec.is_a?(Numeric)
+
+      return default
+    end
+
+    raw = spec[:max_range] || spec['max_range']
+    raw = spec[:range] || spec['range'] if raw.nil?
+    raw = spec[:radius] || spec['radius'] if raw.nil?
+
+    if raw.is_a?(String)
+      key = raw.strip.downcase
+      return 5 if %w[self touch].include?(key)
+      return 120 if key == 'sight'
+      begin
+        return Integer(raw)
+      rescue ArgumentError
+        raw = nil
+      end
+    end
+
+    if !raw.nil?
+      begin
+        return Integer(raw)
+      rescue TypeError, ArgumentError
+        # fall through to the weapon lookup
+      end
+    end
+
+    weapon_key = spec[:weapon] || spec['weapon']
+    if weapon_key && session
+      begin
+        weapon = session.load_weapon(weapon_key)
+        if (spec[:thrown] || spec['thrown']) && weapon[:thrown]
+          thrown = weapon[:thrown]
+          return thrown[:range_max] || thrown[:range] || default
+        end
+        return weapon[:range_max] || weapon[:range] || default
+      rescue StandardError
+        # fall through
+      end
+    end
+
+    param_type = (spec[:type] || spec['type']).to_s.downcase
+    return (spec[:radius] || spec['radius'] || 15).to_i if param_type == 'select_emanation'
+    if %w[select_cone select_cube select_line select_radius select_square].include?(param_type)
+      fallback = spec[:range].nil? ? 30 : spec[:range]
+      begin
+        return Integer(fallback)
+      rescue TypeError, ArgumentError
+        return 30
+      end
+    end
+
+    default
+  end
+
   # Compute for the max weapons range
   def compute_max_weapon_range(session, action, range = nil)
+    return resolve_targeting_range_ft(session, action, default: nil) if action.is_a?(Hash)
+
     case action.action_type
     when :grapple
       5

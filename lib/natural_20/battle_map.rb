@@ -642,8 +642,96 @@ module Natural20
       true
     end
 
-    def squares_in_path(pos1_x, pos1_y, pos2_x, pos2_y, distance: nil, inclusive: true)
-      if [pos1_x, pos1_y] == [pos2_x, pos2_y]
+    # --- AoE targeting primitives (python parity Map.squares_in_*) ------
+
+    # Every grid square inside a 5e sphere (Chebyshev distance) of
+    # +center_pos+, clipped to the map; optionally LOS-filtered.
+    def squares_in_radius(center_pos, radius_ft, require_los: false, include_center: true)
+      cx, cy = center_pos
+      radius_squares = [0, radius_ft.to_i / feet_per_grid].max
+      w, h = size
+      squares = []
+      (cx - radius_squares).upto(cx + radius_squares) do |x|
+        (cy - radius_squares).upto(cy + radius_squares) do |y|
+          next unless x.between?(0, w - 1) && y.between?(0, h - 1)
+          next if [x, y] == [cx, cy] && !include_center
+          next if [(x - cx).abs, (y - cy).abs].max > radius_squares
+          if require_los && [x, y] != [cx, cy]
+            next unless line_of_sight?(cx, cy, x, y, inclusive: true)
+          end
+          squares << [x, y]
+        end
+      end
+      squares.sort
+    end
+
+    # Squares within +radius_ft+ of any square +entity+ occupies (5e
+    # emanation effects: auras, spirit guardians, ...).
+    def squares_in_emanation(entity, radius_ft, require_los: false, include_origin: false)
+      origin = entity_or_object_pos(entity)
+      return [] if origin.nil?
+
+      radius_squares = [0, radius_ft.to_i / feet_per_grid].max
+      occupied = entity_squares(entity).map { |s| [s[0], s[1]] }
+      w, h = size
+      squares = Set.new
+      occupied.each do |ox, oy|
+        (ox - radius_squares).upto(ox + radius_squares) do |x|
+          (oy - radius_squares).upto(oy + radius_squares) do |y|
+            next unless x.between?(0, w - 1) && y.between?(0, h - 1)
+            next if [(x - ox).abs, (y - oy).abs].max > radius_squares
+
+            squares.add([x, y])
+          end
+        end
+      end
+      squares.subtract(occupied) unless include_origin
+      if require_los
+        squares = squares.select do |x, y|
+          occupied.any? { |ox, oy| line_of_sight?(ox, oy, x, y, inclusive: true) }
+        end
+      end
+      squares.to_a.sort
+    end
+
+    # Squares inside a line of +length_ft+ x +width_ft+ starting at
+    # +origin_pos+ toward +direction_pos+ (grid approximation: Chebyshev
+    # steps fattened by half the width).
+    def squares_in_line(origin_pos, direction_pos, length_ft, width_ft = 5, require_los: false, include_origin: false)
+      ox, oy = origin_pos
+      tx, ty = direction_pos
+      return [] if [ox, oy] == [tx, ty]
+
+      length_squares = [1, length_ft.to_i / feet_per_grid].max
+      width_squares = [1, width_ft.to_i / feet_per_grid].max
+      half = (width_squares - 1) / 2
+      dx = tx - ox
+      dy = ty - oy
+      sx = (dx > 0 ? 1 : 0) - (dx < 0 ? 1 : 0)
+      sy = (dy > 0 ? 1 : 0) - (dy < 0 ? 1 : 0)
+      w, h = size
+      squares = Set.new
+      step_start = include_origin ? 0 : 1
+      step_start.upto(length_squares) do |step|
+        cx = ox + sx * step
+        cy = oy + sy * step
+        (-half).upto(half) do |ux|
+          (-half).upto(half) do |uy|
+            px = cx + ux
+            py = cy + uy
+            next unless px.between?(0, w - 1) && py.between?(0, h - 1)
+
+            squares.add([px, py])
+          end
+        end
+      end
+      if require_los
+        squares = squares.select { |x, y| line_of_sight?(ox, oy, x, y, inclusive: true) }
+      end
+      squares.to_a.sort
+    end
+
+    def squares_in_path(pos1_x, pos1_y, pos2_x, pos2_y, distance: nil, inclusive: true)      if [pos1_x, pos1_y] == [pos2_x, pos2_y]
         return inclusive ? [[pos1_x, pos1_y]] : []
       end
 
